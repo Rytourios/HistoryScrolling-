@@ -1,31 +1,40 @@
-import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { ERA_COLORS, HistoryFact, wikiUrl } from '../data/facts';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { present } from '../present';
+import type { FeedItem } from '../types';
 
 type Props = {
-  fact: HistoryFact;
+  item: FeedItem;
   height: number;
+  topInset: number;
   saved: boolean;
   onToggleSave: () => void;
-  topInset: number;
+  onOpen: () => void;
 };
 
-export function FactCard({ fact, height, saved, onToggleSave, topInset }: Props) {
-  const share = () =>
-    Share.share({
-      message: `${fact.year}: ${fact.title}\n\n${fact.body}\n\n${wikiUrl(fact)}`,
-    }).catch(() => {});
+/** One full-screen card in the feed (news or history). */
+export function FactCard({ item, height, topInset, saved, onToggleSave, onOpen }: Props) {
+  const p = present(item);
+  const share = () => Share.share({ message: p.shareText }).catch(() => {});
 
   return (
-    <View style={[styles.card, { height, backgroundColor: ERA_COLORS[fact.era] }]}>
+    <View style={[styles.card, { height, backgroundColor: p.color }]}>
       <View style={[styles.content, { paddingTop: topInset + 56 }]}>
-        <Text style={styles.era}>{fact.era.toUpperCase()}</Text>
-        <Text style={styles.year} adjustsFontSizeToFit numberOfLines={1}>
-          {fact.year}
+        <Text style={styles.tag}>{p.tag}</Text>
+        <Text style={styles.meta}>{p.meta}</Text>
+        <Text style={styles.title}>{p.title}</Text>
+        <Text style={styles.body} numberOfLines={7}>
+          {p.body}
         </Text>
-        <Text style={styles.title}>{fact.title}</Text>
-        <Text style={styles.body}>{fact.body}</Text>
-        <Pressable onPress={() => Linking.openURL(wikiUrl(fact))} hitSlop={8}>
-          <Text style={styles.more}>Read more on Wikipedia ›</Text>
+
+        {p.talkingPoint && (
+          <View style={styles.talk}>
+            <Text style={styles.talkLabel}>💬 TALK ABOUT IT</Text>
+            <Text style={styles.talkText}>{p.talkingPoint}</Text>
+          </View>
+        )}
+
+        <Pressable onPress={onOpen} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.more}>Explain more ›</Text>
         </Pressable>
       </View>
 
@@ -34,9 +43,9 @@ export function FactCard({ fact, height, saved, onToggleSave, topInset }: Props)
           icon={saved ? '♥' : '♡'}
           label={saved ? 'Saved' : 'Save'}
           onPress={onToggleSave}
-          accessibilityLabel={saved ? 'Remove from saved' : 'Save this fact'}
+          accessibilityLabel={saved ? 'Remove from saved' : 'Save this'}
         />
-        <ActionButton icon="↗" label="Share" onPress={share} accessibilityLabel="Share this fact" />
+        <ActionButton icon="↗" label="Share" onPress={share} accessibilityLabel="Share" />
       </View>
     </View>
   );
@@ -64,13 +73,21 @@ function ActionButton(props: {
 
 const styles = StyleSheet.create({
   card: { width: '100%', justifyContent: 'center' },
-  content: { paddingHorizontal: 28, paddingRight: 84 },
-  era: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '700', letterSpacing: 2 },
-  year: { color: '#fff', fontSize: 56, fontWeight: '800', marginTop: 4 },
-  title: { color: '#fff', fontSize: 26, fontWeight: '700', marginTop: 12, lineHeight: 32 },
-  body: { color: 'rgba(255,255,255,0.92)', fontSize: 18, lineHeight: 27, marginTop: 16 },
-  more: { color: '#FFD98A', fontSize: 16, fontWeight: '600', marginTop: 24 },
-  actions: { position: 'absolute', right: 16, bottom: 40, alignItems: 'center', gap: 24 },
+  content: { paddingHorizontal: 24, paddingRight: 80 },
+  tag: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
+  meta: { color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 6 },
+  title: { color: '#fff', fontSize: 27, fontWeight: '800', marginTop: 8, lineHeight: 33 },
+  body: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 25, marginTop: 14 },
+  talk: {
+    marginTop: 18,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  talkLabel: { color: '#FFD98A', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
+  talkText: { color: '#fff', fontSize: 16, lineHeight: 22, marginTop: 4, fontWeight: '600' },
+  more: { color: '#FFD98A', fontSize: 16, fontWeight: '700', marginTop: 18 },
+  actions: { position: 'absolute', right: 14, bottom: 40, alignItems: 'center', gap: 24 },
   action: { alignItems: 'center' },
   actionIcon: { color: '#fff', fontSize: 34 },
   actionLabel: { color: '#fff', fontSize: 12, fontWeight: '600', marginTop: 2 },

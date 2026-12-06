@@ -30,6 +30,10 @@ export type HistoryFact = {
   year: string;
   title: string;
   body: string;
+  /** Longer explanation shown when you tap "Explain more". */
+  more?: string;
+  /** A question to start a conversation. */
+  talkingPoint?: string;
   /** Wikipedia article title, used for "Read more". */
   wiki: string;
 };

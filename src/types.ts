@@ -1,26 +1,20 @@
 import type { HistoryFact } from './data/facts';
 
-export type NewsCategory = 'conflict' | 'politics' | 'fun' | 'world';
-
-/** One story from feed/news.json (written by pipeline/src/build-feed.ts). */
-export type NewsStory = {
+/** An event from Wikipedia's free "On this day" feed. */
+export type DayEvent = {
   id: string;
-  category: NewsCategory;
-  headline: string;
-  simple: string;
-  background: string;
-  whyItMatters: string;
-  talkingPoint: string;
-  sources: { name: string; url: string }[];
-  publishedAt: string;
+  /** Month and day it happened, e.g. "December 6". */
+  date: string;
+  year: number;
+  text: string;
+  /** The main Wikipedia article about the event, if any. */
+  article?: { title: string; extract: string; url: string };
 };
 
-export type NewsFeed = { generatedAt: string | null; stories: NewsStory[] };
-
 export type FeedItem =
-  | { kind: 'news'; story: NewsStory }
-  | { kind: 'history'; fact: HistoryFact };
+  | { kind: 'history'; fact: HistoryFact }
+  | { kind: 'today'; event: DayEvent };
 
 export function itemKey(item: FeedItem): string {
-  return item.kind === 'news' ? `news:${item.story.id}` : `history:${item.fact.id}`;
+  return item.kind === 'history' ? `history:${item.fact.id}` : `today:${item.event.id}`;
 }

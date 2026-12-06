@@ -10,11 +10,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FactCard } from '../components/FactCard';
+import { Era, ERAS } from '../data/facts';
 import { ALL_HISTORY } from '../data/history';
-import { FeedItem, itemKey, NewsStory } from '../types';
+import { eraOf } from '../present';
+import { DayEvent, FeedItem, itemKey } from '../types';
 
-type Filter = 'For You' | 'Conflicts' | 'Politics' | 'Fun' | 'History';
-const FILTERS: Filter[] = ['For You', 'Conflicts', 'Politics', 'Fun', 'History'];
+type Filter = 'For You' | 'On This Day' | 'Stories' | Era;
+const FILTERS: Filter[] = ['For You', 'On This Day', 'Stories', ...ERAS];
 
 function shuffle<T>(items: T[]): T[] {
   const a = [...items];
@@ -25,23 +27,19 @@ function shuffle<T>(items: T[]): T[] {
   return a;
 }
 
-/** Two news stories, then one history story, and so on. */
-function mix(news: FeedItem[], history: FeedItem[]): FeedItem[] {
+/** Take one item from each list in turn until all are used up. */
+function interleave(...lists: FeedItem[][]): FeedItem[] {
   const out: FeedItem[] = [];
-  let n = 0;
-  let h = 0;
-  while (n < news.length || h < history.length) {
-    for (let k = 0; k < 2 && n < news.length; k++) out.push(news[n++]);
-    if (h < history.length) out.push(history[h++]);
-  }
+  const max = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < max; i++) for (const l of lists) if (l[i]) out.push(l[i]);
   return out;
 }
 
 type Props = {
-  stories: NewsStory[];
-  newsLoading: boolean;
-  newsError: boolean;
-  onRefresh: () => void;
+  today: DayEvent[];
+  todayLoading: boolean;
+  todayError: boolean;
+  onReloadToday: () => void;
   isSaved: (item: FeedItem) => boolean;
   onToggleSave: (item: FeedItem) => void;
   onOpen: (item: FeedItem) => void;
@@ -53,31 +51,29 @@ export function FeedScreen(props: Props) {
   const [filter, setFilter] = useState<Filter>('For You');
   const listRef = useRef<FlatList<FeedItem>>(null);
 
-  // Deep dives come first (shuffled), then the quick facts (shuffled).
-  const history = useMemo<FeedItem[]>(() => {
-    const deep = ALL_HISTORY.filter((f) => f.talkingPoint);
-    const quick = ALL_HISTORY.filter((f) => !f.talkingPoint);
-    return [...shuffle(deep), ...shuffle(quick)].map((fact) => ({ kind: 'history', fact }));
+  // Shuffled once per launch so the feed feels fresh.
+  const { stories, quick } = useMemo(() => {
+    const toItem = (fact: (typeof ALL_HISTORY)[number]): FeedItem => ({ kind: 'history', fact });
+    return {
+      stories: shuffle(ALL_HISTORY.filter((f) => f.talkingPoint)).map(toItem),
+      quick: shuffle(ALL_HISTORY.filter((f) => !f.talkingPoint)).map(toItem),
+    };
   }, []);
 
+  // Wikipedia lists events oldest first; shuffle them too.
+  const today = useMemo<FeedItem[]>(
+    () => shuffle(props.today).map((event) => ({ kind: 'today', event })),
+    [props.today],
+  );
+
   const data = useMemo<FeedItem[]>(() => {
-    const news = (cat?: NewsStory['category']) =>
-      props.stories
-        .filter((s) => !cat || s.category === cat)
-        .map((story) => ({ kind: 'news' as const, story }));
-    switch (filter) {
-      case 'Conflicts':
-        return news('conflict');
-      case 'Politics':
-        return news('politics');
-      case 'Fun':
-        return news('fun');
-      case 'History':
-        return history;
-      default:
-        return mix(news(), history);
-    }
-  }, [filter, props.stories, history]);
+    if (filter === 'For You') return interleave(stories, today, quick);
+    if (filter === 'On This Day') return today;
+    if (filter === 'Stories') return stories;
+    const inEra = (i: FeedItem) =>
+      i.kind === 'history' ? i.fact.era === filter : eraOf(i.event.year) === filter;
+    return interleave(stories.filter(inEra), quick.filter(inEra), today.filter(inEra));
+  }, [filter, stories, quick, today]);
 
   const pick = (f: Filter) => {
     setFilter(f);
@@ -104,18 +100,20 @@ export function FeedScreen(props: Props) {
           ListEmptyComponent={
             <View style={[styles.empty, { height }]}>
               <Text style={styles.emptyTitle}>
-                {props.newsLoading ? 'Loading the news…' : 'No stories here yet'}
+                {props.todayLoading ? 'Looking up today in history…' : 'Nothing here yet'}
               </Text>
-              {!props.newsLoading && (
+              {!props.todayLoading && (
                 <>
                   <Text style={styles.emptyText}>
-                    {props.newsError
-                      ? "Couldn't reach the news. Check your connection."
-                      : 'Fresh news arrives a couple of times a day.'}
+                    {props.todayError
+                      ? "Couldn't reach Wikipedia. Check your connection."
+                      : 'Try another filter.'}
                   </Text>
-                  <Pressable onPress={props.onRefresh} style={styles.retry}>
-                    <Text style={styles.retryText}>Try again</Text>
-                  </Pressable>
+                  {props.todayError && (
+                    <Pressable onPress={props.onReloadToday} style={styles.retry}>
+                      <Text style={styles.retryText}>Try again</Text>
+                    </Pressable>
+                  )}
                 </>
               )}
             </View>
@@ -123,7 +121,7 @@ export function FeedScreen(props: Props) {
           refreshControl={
             <RefreshControl
               refreshing={false}
-              onRefresh={props.onRefresh}
+              onRefresh={props.onReloadToday}
               tintColor="#fff"
               progressViewOffset={insets.top + 50}
             />

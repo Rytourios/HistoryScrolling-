@@ -7,7 +7,7 @@ import { FeedScreen } from './src/screens/FeedScreen';
 import { SavedScreen } from './src/screens/SavedScreen';
 import type { FeedItem } from './src/types';
 import { useFavorites } from './src/useFavorites';
-import { useNews } from './src/useNews';
+import { useOnThisDay } from './src/useOnThisDay';
 
 type Tab = 'feed' | 'saved';
 
@@ -23,7 +23,7 @@ export default function App() {
 function Main() {
   const [tab, setTab] = useState<Tab>('feed');
   const favorites = useFavorites();
-  const news = useNews();
+  const onThisDay = useOnThisDay();
   const [open, setOpen] = useState<FeedItem | null>(null);
   const insets = useSafeAreaInsets();
 
@@ -33,10 +33,10 @@ function Main() {
         {/* Keep the feed mounted so your scroll position survives tab switches. */}
         <View style={[styles.fill, tab !== 'feed' && styles.hidden]}>
           <FeedScreen
-            stories={news.feed?.stories ?? []}
-            newsLoading={news.loading && !news.feed}
-            newsError={news.error}
-            onRefresh={news.refresh}
+            today={onThisDay.events}
+            todayLoading={onThisDay.loading && onThisDay.events.length === 0}
+            todayError={onThisDay.error}
+            onReloadToday={onThisDay.reload}
             isSaved={favorites.has}
             onToggleSave={favorites.toggle}
             onOpen={setOpen}

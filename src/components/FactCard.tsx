@@ -11,7 +11,7 @@ type Props = {
   onOpen: () => void;
 };
 
-/** One full-screen card in the feed (news or history). */
+/** One full-screen card in the feed. */
 export function FactCard({ item, height, topInset, saved, onToggleSave, onOpen }: Props) {
   const p = present(item);
   const share = () => Share.share({ message: p.shareText }).catch(() => {});

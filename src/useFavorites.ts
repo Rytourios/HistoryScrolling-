@@ -8,7 +8,7 @@ const OLD_KEY = 'favorites:v1';
 
 /**
  * Saved cards, kept on the device. Whole items are stored (not just ids)
- * because news stories disappear from the feed after a day or two.
+ * because "On this day" events change every day.
  */
 export function useFavorites() {
   const [items, setItems] = useState<FeedItem[]>([]);
@@ -16,7 +16,11 @@ export function useFavorites() {
   useEffect(() => {
     (async () => {
       const raw = await AsyncStorage.getItem(KEY);
-      if (raw) return setItems(JSON.parse(raw));
+      if (raw) {
+        // Drop anything this version can't show (e.g. news from an earlier build).
+        const saved: FeedItem[] = JSON.parse(raw);
+        return setItems(saved.filter((i) => i.kind === 'history' || i.kind === 'today'));
+      }
       // Move favorites saved by the first version of the app.
       const old = await AsyncStorage.getItem(OLD_KEY);
       if (old) {
